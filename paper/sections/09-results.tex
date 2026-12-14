@@ -1,0 +1,278 @@
+\section{Փորձարարական արդյունքներ}\label{sec:results}
+
+Բոլոր մոդելավորումներում IRM երթևեկության համար \(N=10^5\) տարր և \(10^6\) հարցում է, քեշի ծավալը
+\(N\)-ի \(0{,}1\)\%-ից մինչև 20\%-ն է, և արդյունքները միջինացված են 3 սերմով։ Քեշից սպասարկված
+հարցումների մասնաբաժինը չափվում է առաջին 20\%-ից հետո (կայուն վիճակ), իսկ մրցակցային գործակիցը՝
+ամբողջ հաջորդականության բացթողումներով, ինչպես սահմանման մեջ։ Redis LFU-ի մոդելավորման ժամանակ
+ենթադրվում է վայրկյանում 1000 հարցում (\(10^6\) հարցումը 16,7 րոպե է)։
+
+\subsection{Հակառակորդային հաջորդականություններ}\label{sec:res-adv}
+
+Նկար~\ref{fig:adv}-ում ներկայացված են թեորեմներ~\ref{thm:lru}--\ref{thm:lfu}-ի փորձնական
+ստուգումները։
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{groupplot}[group style={group size=2 by 2, horizontal sep=17mm, vertical sep=20mm},
+  width=0.47\linewidth, height=5.4cm]
+\nextgroupplot[title={ա) ցիկլիկ \(1,\ldots,k+1\)}, xmode=log, log basis x=2, ymode=log, log basis y=2,
+  xlabel={\(k\)}, ylabel={\(\cost_A/\OPT\)}, legend pos=north west, legend columns=2]
+  \addplot[gray, thin, domain=2:256, samples=2] {x}; \addlegendentry{\(y=k\)}
+  \addplot[lru] table[x=k, y=lru] {\datafile{adv-cyclic.dat}}; \addlegendentry{LRU}
+  \addplot[lfu, densely dotted] table[x=k, y=lfu] {\datafile{adv-cyclic.dat}}; \addlegendentry{LFU}
+  \addplot[tiny] table[x=k, y=wtinylfu] {\datafile{adv-cyclic.dat}}; \addlegendentry{W-TinyLFU}
+  \addplot[rlru] table[x=k, y=redislru] {\datafile{adv-cyclic.dat}}; \addlegendentry{Redis LRU}
+  \addplot[rlfu] table[x=k, y=redislfu] {\datafile{adv-cyclic.dat}}; \addlegendentry{Redis LFU}
+\nextgroupplot[title={բ) հարմարվող հակառակորդ}, xmode=log, log basis x=2, ymode=log, log basis y=2,
+  xlabel={\(k\)}, ylabel={\(\cost_A/\OPT\)}, legend pos=north west]
+  \addplot[gray, thin, domain=2:64, samples=2] {x}; \addlegendentry{\(y=k\)}
+  \addplot[lru] table[x=k, y=lru] {\datafile{adv-adaptive.dat}};
+  \addplot[lfu, densely dotted] table[x=k, y=lfu] {\datafile{adv-adaptive.dat}};
+  \addplot[tiny] table[x=k, y=wtinylfu] {\datafile{adv-adaptive.dat}};
+  \addplot[rlru] table[x=k, y=redislru] {\datafile{adv-adaptive.dat}};
+  \addplot[rlfu] table[x=k, y=redislfu] {\datafile{adv-adaptive.dat}};
+\nextgroupplot[title={գ) LFU-ի թակարդը, \(k=16\)}, xmode=log, ymode=log, xlabel={\(m\)},
+  ylabel={\(\cost_A/\OPT\)}, legend pos=north west]
+  \addplot[lfu, mark=*, mark size=1.2pt] table[x=m, y=lfu] {\datafile{adv-lfutrap-k16.dat}}; \addlegendentry{LFU}
+  \addplot[lru, mark=*, mark size=1.2pt] table[x=m, y=lru] {\datafile{adv-lfutrap-k16.dat}}; \addlegendentry{LRU}
+  \addplot[tiny, mark=*, mark size=1.2pt] table[x=m, y=wtinylfu] {\datafile{adv-lfutrap-k16.dat}}; \addlegendentry{W-TinyLFU}
+  \addplot[rlfu, mark=*, mark size=1.2pt] table[x=m, y=redislfu] {\datafile{adv-lfutrap-k16.dat}}; \addlegendentry{Redis LFU}
+\nextgroupplot[title={դ) LRU\(_{64}\) ընդդեմ OPT\(_h\)}, ymode=log, xlabel={\(h\)},
+  ylabel={\(\cost_{\LRU_{64}}/\OPT_h\)}, legend pos=north west]
+  \addplot[cOPT, thick, dashed] table[x=h, y=bound] {\datafile{adv-augmentation.dat}}; \addlegendentry{\(64/(65-h)\)}
+  \addplot[only marks, mark=o, cLRU] table[x=h, y=cyclic] {\datafile{adv-augmentation.dat}}; \addlegendentry{ցիկլիկ}
+  \addplot[cTiny, thick, mark=square*, mark size=1.2pt] table[x=h, y=zipf] {\datafile{adv-augmentation.dat}}; \addlegendentry{Զիպֆ}
+  \addplot[cLFU, thick, mark=triangle*, mark size=1.4pt] table[x=h, y=random] {\datafile{adv-augmentation.dat}}; \addlegendentry{պատահական}
+\end{groupplot}
+\end{tikzpicture}
+\caption{Մրցակցային գործակիցը հակառակորդային հաջորդականությունների վրա։ ա) LRU-ն և LFU-ն հասնում
+են \(k\) սահմանին (\(k=256\)-ի դեպքում 227)։ բ) Հակառակորդը, որը տեսնում է քեշի պարունակությունը,
+\(\ge k\) գործակից է պարտադրում բոլոր ալգորիթմներին։ գ) LFU-ի գործակիցը աճում է \(m\)-ի հետ գծայնորեն։
+դ) Ցիկլիկ հաջորդականությունը հասնում է թեորեմ~\ref{thm:augment}-ի սահմանին}
+\label{fig:adv}
+\end{figure}
+
+\begin{itemize}
+  \item \textbf{Ցիկլիկ հաջորդականություն} (\(k+1\) էջ՝ հերթով)։ LRU-ն և LFU-ն սխալվում են բոլոր
+        հարցումներում, իսկ OPT-ը՝ \(k\) հարցումը մեկ, ուստի գործակիցը ձգտում է \(k\)-ի (նկ.~\ref{fig:adv}ա)։
+        Redis-ի ալգորիթմները և W\nobreakdash-TinyLFU-ն այս թակարդից խուսափում են. Redis-ը թեկնածուներին ընտրում է
+        պատահականորեն, իսկ W\nobreakdash-TinyLFU-ի ընդունման ֆիլտրը մերժում է նոր տարրերը և պահում կայուն
+        ենթաբազմություն։ Նրանց գործակիցը մնում է 1,3--4,3-ի սահմաններում։
+  \item \textbf{Հարմարվող հակառակորդ} (թեորեմ~\ref{thm:lower}-ի կառուցումը)։ Քանի որ հակառակորդը
+        տեսնում է քեշի պարունակությունը, պատահականությունը չի օգնում, և բոլոր ալգորիթմների գործակիցը
+        \(\ge k\) է (նկ.~\ref{fig:adv}բ)։ Սա համապատասխանում է այն հայտնի արդյունքին, որ հարմարվող
+        հակառակորդի դեմ պատահական ալգորիթմները դետերմինացվածներից լավը չեն~\cite{borodin1998}։
+  \item \textbf{LFU-ի թակարդը} (թեորեմ~\ref{thm:lfu})։ \(k=16\)-ի դեպքում LFU-ի գործակիցը 2-ից
+        հասնում է 1177-ի, երբ \(m\)-ը 10-ից մեծանում է 10 000, իսկ LRU-ն, Redis LFU-ն (հնացման
+        շնորհիվ) և W\nobreakdash-TinyLFU-ն մնում են 1--2,5-ի սահմաններում (նկ.~\ref{fig:adv}գ)։
+  \item \textbf{Ռեսուրսների ավելացում} (թեորեմ~\ref{thm:augment})։ Ցիկլիկ հաջորդականության վրա
+        \(\cost_{\LRU_{64}}/\OPT_h\) հարաբերությունը համընկնում է \(64/(65-h)\) սահմանի հետ երեք
+        նիշի ճշտությամբ, այսինքն՝ սահմանը \emph{ճշգրիտ} է։ Զիպֆի և պատահական հաջորդականությունների
+        դեպքում այն զգալիորեն ավելի փոքր է. \(h=32\) դեպքում 1,26 և 1,21՝ 1,94-ի փոխարեն (նկ.~\ref{fig:adv}դ)։
+\end{itemize}
+
+\subsection{IRM և Զիպֆի բաշխում}\label{sec:res-irm}
+
+Նկար~\ref{fig:zipf}-ում ներկայացված են \(\alpha=0{,}9\) դեպքի արդյունքները։ Կարևոր դիտարկումներ.
+\begin{enumerate}
+  \item \textbf{Չեի մոտարկումը գրեթե ճշգրիտ է.} բոլոր 56 դեպքերում (7 \(\alpha\), 8 ծավալ)
+        մոդելավորված LRU-ի և~\eqref{eq:che} բանաձևի տարբերությունը չի գերազանցում \(0{,}08\) տոկոսային
+        կետը (նկ.~\ref{fig:zipf}դ)։ Ուստի LRU-ի արդյունավետությունը IRM երթևեկության համար կարելի է
+        գնահատել առանց մոդելավորման՝ միայն \(\alpha\)-ից և \(C\)-ից։
+  \item \textbf{Էմպիրիկ մրցակցային գործակիցը 1,1--1,8 է}, այլ ոչ թե \(k\) (\(k=100\)-ից մինչև
+        \(20\,000\))։ Վատագույն և միջին դեպքերի միջև տարբերությունը չորս կարգ է։
+  \item \textbf{LFU-ն և W-TinyLFU-ն IRM-ում լավագույնն են առցանց ալգորիթմներից.} դրանք մոտ են
+        \(C\) ամենահանրաճանաչ տարրերը պահելու սահմանին (պնդում~\ref{prop:a0}) և \(\alpha=0{,}9\)
+        դեպքում LRU-ին գերազանցում են 4--11 տոկոսային կետով (ամբողջ ցանցում՝ 0,4--11,7)։ Օրինակ, \(C=1\%\) դեպքում \(h_{\LRU}=0{,}342\),
+        \(h_{\LFU}=0{,}443\), \(h_{\text{W-TinyLFU}}=0{,}447\), \(h_{\OPT}=0{,}534\)։
+  \item \textbf{Գործակիցը աճում է քեշի ծավալի և \(\alpha\)-ի հետ.} LRU-ի համար \(\alpha=0{,}6\)-ի
+        դեպքում այն 1,24 է, \(\alpha=1{,}2\)-ի դեպքում՝ 1,59 (\(C=1\%\))։ Այսինքն՝ որքան «սուր» է
+        հանրաճանաչությունը, այնքան ավելի շատ է LRU-ն կորցնում հաճախականությունը հաշվի չառնելու պատճառով։
+  \item \textbf{Redis LRU-ն գործնականում չի տարբերվում ճշգրիտ LRU-ից} (տարբերությունը \(<0{,}6\)
+        տոկոսային կետ), իսկ Redis LFU-ն մեծ քեշերի դեպքում զիջում է ճշգրիտ LFU-ին. նրա հաշվիչները
+        հնանում են րոպեն մեկ, և այն տարրերը, որոնց դիմում են րոպեում մեկից պակաս, կորցնում են իրենց
+        «հիշողությունը» (տե՛ս բաժին~\ref{sec:res-testbed})։
+\end{enumerate}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{groupplot}[group style={group size=2 by 2, horizontal sep=17mm, vertical sep=20mm},
+  width=0.47\linewidth, height=5.4cm, unbounded coords=jump]
+\nextgroupplot[title={ա) \(h\), \(\alpha=0{,}9\)}, xmode=log, xlabel={քեշի ծավալը, \(N\)-ի \%},
+  ylabel={\(h\)}, xtick={0.1,1,10}, xticklabels={0{,}1, 1, 10}, legend pos=south east, ymin=0, ymax=0.9]
+  \addplot[opt] table[x expr=\thisrow{frac}*100, y=opt] {\datafile{zipf-hit-a0.9.dat}}; \addlegendentry{OPT}
+  \addplot[topc] table[x expr=\thisrow{frac}*100, y=statictop] {\datafile{zipf-hit-a0.9.dat}}; \addlegendentry{top-\(C\)}
+  \addplot[tiny] table[x expr=\thisrow{frac}*100, y=wtinylfu] {\datafile{zipf-hit-a0.9.dat}}; \addlegendentry{W-TinyLFU}
+  \addplot[lfu] table[x expr=\thisrow{frac}*100, y=lfu] {\datafile{zipf-hit-a0.9.dat}}; \addlegendentry{LFU}
+  \addplot[rlfu] table[x expr=\thisrow{frac}*100, y=redislfu] {\datafile{zipf-hit-a0.9.dat}}; \addlegendentry{Redis LFU}
+  \addplot[lru] table[x expr=\thisrow{frac}*100, y=lru] {\datafile{zipf-hit-a0.9.dat}}; \addlegendentry{LRU}
+  \addplot[che] table[x expr=\thisrow{frac}*100, y=che] {\datafile{zipf-hit-a0.9.dat}}; \addlegendentry{Չե}
+\nextgroupplot[title={բ) \(\cost_A/\OPT\), \(\alpha=0{,}9\)}, xmode=log, xlabel={քեշի ծավալը, \(N\)-ի \%},
+  xtick={0.1,1,10}, xticklabels={0{,}1, 1, 10}, legend pos=north west]
+  \addplot[lru] table[x expr=\thisrow{frac}*100, y=lru] {\datafile{zipf-ratio-a0.9.dat}}; \addlegendentry{LRU}
+  \addplot[rlru] table[x expr=\thisrow{frac}*100, y=redislru] {\datafile{zipf-ratio-a0.9.dat}}; \addlegendentry{Redis LRU}
+  \addplot[rlfu] table[x expr=\thisrow{frac}*100, y=redislfu] {\datafile{zipf-ratio-a0.9.dat}}; \addlegendentry{Redis LFU}
+  \addplot[lfu] table[x expr=\thisrow{frac}*100, y=lfu] {\datafile{zipf-ratio-a0.9.dat}}; \addlegendentry{LFU}
+  \addplot[tiny] table[x expr=\thisrow{frac}*100, y=wtinylfu] {\datafile{zipf-ratio-a0.9.dat}}; \addlegendentry{W-TinyLFU}
+\nextgroupplot[title={գ) \(\cost_A/\OPT\), \(C=1\%\)}, xlabel={\(\alpha\)}, legend pos=north west]
+  \addplot[lru, mark=*, mark size=1pt] table[x=alpha, y=lru] {\datafile{zipf-ratio-vs-alpha-f0.01.dat}}; \addlegendentry{LRU}
+  \addplot[rlfu, mark=*, mark size=1pt] table[x=alpha, y=redislfu] {\datafile{zipf-ratio-vs-alpha-f0.01.dat}}; \addlegendentry{Redis LFU}
+  \addplot[lfu, mark=*, mark size=1pt] table[x=alpha, y=lfu] {\datafile{zipf-ratio-vs-alpha-f0.01.dat}}; \addlegendentry{LFU}
+  \addplot[tiny, mark=*, mark size=1pt] table[x=alpha, y=wtinylfu] {\datafile{zipf-ratio-vs-alpha-f0.01.dat}}; \addlegendentry{W-TinyLFU}
+\nextgroupplot[title={դ) \(h_{\LRU}-h_{\text{Չե}}\), տոկոսային կետ}, xmode=log, xlabel={քեշի ծավալը, \(N\)-ի \%},
+  xtick={0.1,1,10}, xticklabels={0{,}1, 1, 10}, ymin=-0.3, ymax=0.3, legend pos=north east, legend columns=3]
+  \addplot[cLFU, thick, mark=*, mark size=1pt] table[x expr=\thisrow{frac}*100, y=a0.6] {\datafile{che-error.dat}}; \addlegendentry{\(\alpha=0{,}6\)}
+  \addplot[cTiny, thick, mark=*, mark size=1pt] table[x expr=\thisrow{frac}*100, y=a0.9] {\datafile{che-error.dat}}; \addlegendentry{\(0{,}9\)}
+  \addplot[cLRU, thick, mark=*, mark size=1pt] table[x expr=\thisrow{frac}*100, y=a1.2] {\datafile{che-error.dat}}; \addlegendentry{\(1{,}2\)}
+\end{groupplot}
+\end{tikzpicture}
+\caption{IRM, \(N=10^5\), \(10^6\) հարցում։ ա) քեշից սպասարկված մասնաբաժինը. Չեի մոտարկումը
+(կետեր) համընկնում է LRU-ի հետ։ բ), գ) էմպիրիկ մրցակցային գործակիցը։ դ) Չեի մոտարկման սխալը}
+\label{fig:zipf}
+\end{figure}
+
+\subsection{SRE սցենարներ. հաջորդական ընթերցում, հանրաճանաչության փոփոխություն, դատարկ քեշ}\label{sec:res-ts}
+
+Նկար~\ref{fig:ts}-ում ներկայացված է \(h\)-ի փոփոխությունը ժամանակի ընթացքում երեք իրավիճակներում,
+որոնք հաճախ են հանդիպում շահագործման մեջ։
+
+\begin{figure}[p]
+\centering
+\begin{tikzpicture}
+\begin{groupplot}[group style={group size=1 by 3, vertical sep=24mm},
+  width=0.95\linewidth, height=5.0cm, xlabel={հարցումներ, հազար}, ylabel={\(h\)}, ymin=0, ymax=0.8, xmin=0,
+  legend pos=north east, legend columns=6]
+\nextgroupplot[title={ա) հաջորդական ընթերցում (\(10^5\) նոր տարր, հարցումների կեսը), \(C=1\%\)}]
+  \fill[bad!8] (axis cs:400,0) rectangle (axis cs:600,0.8);
+  \addplot[opt] table[x=start, y=opt] {\datafile{ts-scan-a0.9-f0.01.dat}}; \addlegendentry{OPT}
+  \addplot[tiny] table[x=start, y=wtinylfu] {\datafile{ts-scan-a0.9-f0.01.dat}}; \addlegendentry{W-TinyLFU}
+  \addplot[lfu] table[x=start, y=lfu] {\datafile{ts-scan-a0.9-f0.01.dat}}; \addlegendentry{LFU}
+  \addplot[rlfu] table[x=start, y=redislfu] {\datafile{ts-scan-a0.9-f0.01.dat}}; \addlegendentry{Redis LFU}
+  \addplot[lru] table[x=start, y=lru] {\datafile{ts-scan-a0.9-f0.01.dat}}; \addlegendentry{LRU}
+  \addplot[rlru] table[x=start, y=redislru] {\datafile{ts-scan-a0.9-f0.01.dat}}; \addlegendentry{Redis LRU}
+\nextgroupplot[title={բ) հանրաճանաչության կտրուկ փոփոխություն \(10^6\)-րդ հարցումից, \(C=1\%\)}]
+  \draw[bad, thick, dashed] (axis cs:1000,0) -- (axis cs:1000,0.8);
+  \addplot[opt] table[x=start, y=opt] {\datafile{ts-shift-a0.9-f0.01.dat}};
+  \addplot[tiny] table[x=start, y=wtinylfu] {\datafile{ts-shift-a0.9-f0.01.dat}};
+  \addplot[lfu] table[x=start, y=lfu] {\datafile{ts-shift-a0.9-f0.01.dat}};
+  \addplot[rlfu] table[x=start, y=redislfu] {\datafile{ts-shift-a0.9-f0.01.dat}};
+  \addplot[lru] table[x=start, y=lru] {\datafile{ts-shift-a0.9-f0.01.dat}};
+  \addplot[rlru] table[x=start, y=redislru] {\datafile{ts-shift-a0.9-f0.01.dat}};
+\nextgroupplot[title={գ) մեկնարկ դատարկ քեշով, \(\alpha=0{,}8\), \(C=5\%\)}, xmax=120]
+  \addplot[opt] table[x=start, y=opt] {\datafile{ts-coldstart-a0.8-f0.05.dat}};
+  \addplot[tiny] table[x=start, y=wtinylfu] {\datafile{ts-coldstart-a0.8-f0.05.dat}};
+  \addplot[lfu] table[x=start, y=lfu] {\datafile{ts-coldstart-a0.8-f0.05.dat}};
+  \addplot[rlfu] table[x=start, y=redislfu] {\datafile{ts-coldstart-a0.8-f0.05.dat}};
+  \addplot[lru] table[x=start, y=lru] {\datafile{ts-coldstart-a0.8-f0.05.dat}};
+  \addplot[rlru] table[x=start, y=redislru] {\datafile{ts-coldstart-a0.8-f0.05.dat}};
+\end{groupplot}
+\end{tikzpicture}
+\caption{\(h\)-ը ժամանակի ընթացքում (մոդելավորում, \(\alpha=0{,}9\), \(N=10^5\))։ Կարմիր ֆոնը
+հաջորդական ընթերցման ժամանակահատվածն է, կետագիծը՝ հանրաճանաչության փոփոխության պահը}
+\label{fig:ts}
+\end{figure}
+
+\paragraph{Հաջորդական ընթերցում (scan)։}
+\(4\cdot10^5\)-րդ հարցումից սկսած, \(2\cdot10^5\) հարցման ընթացքում, հարցումների կեսը կարդում է
+\(10^5\) նոր տարր՝ մեկական անգամ (օրինակ՝ պահուստային պատճենում)։ Քանի որ այդ տարրերը երբեք չեն
+կրկնվում, դրանց վրա ցանկացած ալգորիթմ սխալվում է, և ընդհանուր \(h\)-ը կիսվում է։ Կարևորը սովորական
+երթևեկության վրա ազդեցությունն է։ LRU-ն ընթերցվող տարրերը տեղադրում է ցուցակի սկզբում և դուրս է
+մղում հանրաճանաչ տարրերը. սովորական հարցումների \(h\)-ը նվազում է 0,340-ից 0,27-ի (\(-20\%\)),
+իսկ \(C=5\%\) դեպքում 0,51-ից 0,41-ի։ LFU-ն, W\nobreakdash-TinyLFU-ն և OPT-ը սովորական երթևեկության
+վրա ազդեցություն գրեթե չեն կրում. նոր տարրերի հաշվիչը 1 է, և դրանք դուրս են հանվում առաջինը։
+Ընթերցման ավարտից հետո LRU-ն վերականգնվում է մի քանի հազար հարցման ընթացքում։
+
+\paragraph{Հանրաճանաչության փոփոխություն։}
+\(10^6\)-րդ հարցումից հանրաճանաչության դասակարգումը տեղաշարժվում է \(N/2\)-ով. նախկինում
+հանրաճանաչ տարրերը այլևս գրեթե չեն պահանջվում, և հայտնվում է նոր «թեժ» բազմություն (թեժ նորություն,
+նոր տարբերակի թողարկում)։ LRU-ն այս փոփոխությունը չի էլ նկատում։ Ճշգրիտ LFU-ն \emph{փլուզվում է}.
+\(h\)-ը 0,442-ից իջնում է 0,007-ի և մինչև մոդելավորման ավարտը (\(10^6\) հարցում) չի վերականգնվում։
+Հին տարրերի հաշվիչները հազարավոր են, իսկ նոր տարրերը մտնում են 1 հաշվիչով և դուրս են մղում միմյանց։
+Սա թեորեմ~\ref{thm:lfu}-ի իրական պատկերն է։ W\nobreakdash-TinyLFU-ն վերականգնվում է մոտ
+\(3{,}5\cdot10^4\) հարցման ընթացքում (հաշվիչների կիսման շնորհիվ), իսկ Redis LFU-ն՝
+\(6\cdot10^4\) հարցման (մեկ րոպեն մեկ հնացման շնորհիվ)։
+
+\paragraph{Մեկնարկ դատարկ քեշով։}
+Սա Redis-ի վերագործարկման կամ նոր հանգույցի ավելացման իրավիճակն է։ Սկզբում բոլոր հարցումները
+բացթողումներ են, և բազայի բեռնվածությունը մոտ է \(R\)-ին, այլ ոչ թե \(R(1-h)\)-ին (\emph{cache
+stampede})։ LRU-ն իր կայուն \(h\)-ի 90\%-ին հասնում է մոտ 3300 հարցման ընթացքում, իսկ LFU-ն և
+W\nobreakdash-TinyLFU-ն՝ 19--23 հազար հարցման, քանի որ հաճախականությունները կուտակելու համար ժամանակ
+է պետք։ Սակայն վերջիններիս կայուն \(h\)-ը ավելի բարձր է (0,45--0,47՝ 0,37-ի փոխարեն)։ Այսպիսով
+\emph{հաճախականության վրա հիմնված ալգորիթմները ավելի դանդաղ են «տաքանում»}, ինչը պետք է հաշվի առնել
+տեղադրումների և վերագործարկումների պլանավորման ժամանակ։
+
+\subsection{Վիքիպեդիայի իրական CDN հետք}\label{sec:res-trace}
+
+Վիքիմեդիա հիմնադրամի հրապարակած հետքը~\cite{wikimedia2019} պարունակում է Վիքիպեդիայի տեքստային
+էջերի CDN հարցումները մեկ օրվա ընթացքում՝ հեշավորված URL-ներով և պատասխանների ծավալներով
+(աղյուսակ~\ref{tab:trace})։ Նույն տվյալների բազմությունն օգտագործվել է CDN քեշավորման ժամանակակից
+հետազոտություններում~\cite{song2020}։
+
+\begin{table}[htbp]
+\centering\small
+\caption{Վիքիպեդիայի տեքստային CDN հետքը (\texttt{cache-t-01}, 24 ժամ)}\label{tab:trace}
+\begin{tabular}{@{}lr@{}}
+\toprule
+Հարցումներ & 10 171 545 \\
+Տարբեր տարրեր & 2 674 946 \\
+Միայն մեկ անգամ պահանջված տարրեր & 62,0\% \\
+Զիպֆի \(\alpha\)-ի գնահատական (առաջին \(10^4\) / \(10^5\) տարր) & 0,65 / 0,76 \\
+Պատասխանի ծավալ. միջին / մեդիան / 99-րդ քվանտիլ & 31 / 21 / 153 ԿԲ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{groupplot}[group style={group size=3 by 1, horizontal sep=12mm},
+  width=0.345\linewidth, height=5.2cm, xmode=log, xlabel={քեշ, տարրերի \%},
+  xtick={0.1,1,10}, xticklabels={0{,}1, 1, 10}]
+\nextgroupplot[title={ա) \(h\)}, ymin=0, ymax=0.8, legend to name=tracelegend, legend columns=6]
+  \addplot[opt] table[x expr=\thisrow{frac}*100, y=opt] {\datafile{trace-hit.dat}}; \addlegendentry{OPT}
+  \addplot[tiny] table[x expr=\thisrow{frac}*100, y=wtinylfu] {\datafile{trace-hit.dat}}; \addlegendentry{W-TinyLFU}
+  \addplot[lfu] table[x expr=\thisrow{frac}*100, y=lfu] {\datafile{trace-hit.dat}}; \addlegendentry{LFU}
+  \addplot[rlfu] table[x expr=\thisrow{frac}*100, y=redislfu] {\datafile{trace-hit.dat}}; \addlegendentry{Redis LFU}
+  \addplot[lru] table[x expr=\thisrow{frac}*100, y=lru] {\datafile{trace-hit.dat}}; \addlegendentry{LRU}
+  \addplot[rlru] table[x expr=\thisrow{frac}*100, y=redislru] {\datafile{trace-hit.dat}}; \addlegendentry{Redis LRU}
+\nextgroupplot[title={բ) բայթերով \(h\)}, ymin=0, ymax=0.8]
+  \addplot[opt] table[x expr=\thisrow{frac}*100, y=opt] {\datafile{trace-bytehit.dat}};
+  \addplot[tiny] table[x expr=\thisrow{frac}*100, y=wtinylfu] {\datafile{trace-bytehit.dat}};
+  \addplot[lfu] table[x expr=\thisrow{frac}*100, y=lfu] {\datafile{trace-bytehit.dat}};
+  \addplot[rlfu] table[x expr=\thisrow{frac}*100, y=redislfu] {\datafile{trace-bytehit.dat}};
+  \addplot[lru] table[x expr=\thisrow{frac}*100, y=lru] {\datafile{trace-bytehit.dat}};
+  \addplot[rlru] table[x expr=\thisrow{frac}*100, y=redislru] {\datafile{trace-bytehit.dat}};
+\nextgroupplot[title={գ) \(\cost_A/\OPT\)}, ymin=1, ymax=1.7]
+  \addplot[tiny] table[x expr=\thisrow{frac}*100, y=wtinylfu] {\datafile{trace-ratio.dat}};
+  \addplot[lfu] table[x expr=\thisrow{frac}*100, y=lfu] {\datafile{trace-ratio.dat}};
+  \addplot[rlfu] table[x expr=\thisrow{frac}*100, y=redislfu] {\datafile{trace-ratio.dat}};
+  \addplot[lru] table[x expr=\thisrow{frac}*100, y=lru] {\datafile{trace-ratio.dat}};
+  \addplot[rlru] table[x expr=\thisrow{frac}*100, y=redislru] {\datafile{trace-ratio.dat}};
+\end{groupplot}
+\end{tikzpicture}\\[1mm]
+\ref{tracelegend}
+\caption{Վիքիպեդիայի իրական հետքը. քեշի ծավալը՝ տարբեր տարրերի թվի \(0{,}05\)\%-ից մինչև 10\%-ը
+(1337-ից մինչև 267 հազար տարր)}
+\label{fig:trace}
+\end{figure}
+
+Արդյունքները (նկ.~\ref{fig:trace}) հաստատում են մոդելավորման հիմնական եզրակացությունները և
+ավելացնում մեկ կարևոր դիտարկում։
+\begin{itemize}
+  \item \textbf{Բոլոր առցանց ալգորիթմները զիջում են OPT-ին ընդամենը 1,12--1,59 անգամ}, մինչդեռ
+        թեորեմ~\ref{thm:lru}-ի երաշխիքը \(k=1337\)--\(267\,000\) է։
+  \item \textbf{W-TinyLFU-ն լավագույնն է բոլոր ծավալների դեպքում.} այն LRU-ին գերազանցում է 4--9
+        տոկոսային կետով (\(C=1\%\) դեպքում \(h=0{,}325\)՝ 0,237-ի փոխարեն, ինչը նշանակում է բազայի
+        հարցումների 11,5\% նվազում)։ Պատճառը մեկ անգամ պահանջվող տարրերի մեծ բաժինն է (62\%).
+        ընդունման ֆիլտրը թույլ չի տալիս նրանց դուրս մղել օգտակար տարրերը։
+  \item Ի տարբերություն IRM-ի, \textbf{ճշգրիտ LFU-ն փոքր քեշերի դեպքում զիջում է նույնիսկ LRU-ին}.
+        իրական երթևեկությունը փոփոխական է (օրվա ընթացքում հանրաճանաչությունը փոխվում է), և LFU-ն
+        պահում է հնացած տարրերը։ Մեծ քեշերի դեպքում (\(\ge2{,}5\%\)) LFU-ն կրկին առաջ է անցնում։
+  \item \textbf{Բայթերով \(h\)-ը} ավելի բարձր է, քան քանակով, քանի որ հանրաճանաչ էջերը միջինից մեծ
+        են։ Ալգորիթմների դասավորությունը նույնն է։
+\end{itemize}
+
+\subsection{Memorystore փորձարարական միջավայր}\label{sec:res-testbed}
+\input{sections/09b-testbed-results}

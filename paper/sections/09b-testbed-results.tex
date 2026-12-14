@@ -1,0 +1,281 @@
+% Numbers: python -m cachelab.report testbed results/runs.tsv paper/data
+% (tb-summary.dat, tb-capacity.dat, tb-scenarios.dat, tb-<run>-<GB>.dat).
+
+Փորձարկումները կատարվել են բաժին~\ref{sec:testbed}-ում նկարագրված միջավայրում (ութ փորձ, ընդհանուր
+մոտ երեք ժամ)։ Բոլոր փորձերում երթևեկությունը Զիպֆի բաշխմամբ է (\(N=10^6\), \(\alpha=0{,}9\)),
+յուրաքանչյուր Redis հանգույց ստանում է վայրկյանում 750 հարցում, և փորձը սկսվում է դատարկ քեշով։
+Կայուն վիճակի ցուցանիշները հաշվվում են փորձի երկրորդ կեսի համար։ Յուրաքանչյուր փորձից հետո
+մոդելավորման ծրագիրը վերարտադրում է \emph{նույն} հարցումների հաջորդականությունը քեշի այն ծավալով
+(տարրերի թվով), որը Redis-ը փաստացի պահել է (\texttt{dbsize}-ի միջինը)։ Այսպես ստուգվում է, թե
+որքանով է մոդելավորումը համապատասխանում իրական համակարգին, և Memorystore-ի ռազմավարությունները
+համեմատվում են այն ալգորիթմների հետ, որոնք Redis-ում չկան (ճշգրիտ LFU, W\nobreakdash-TinyLFU, OPT)։
+
+\paragraph{Քեշի ծավալը, \(h\)-ը և բազայի բեռնվածությունը։}
+\texttt{maxmemory-gb} պարամետրը Terraform-ով փոխվել է 0,2-ից 0,6 ԳԲ (աղյուսակ~\ref{tab:tb-capacity},
+նկար~\ref{fig:tb-capacity})։ Մեկ տարրը Redis-ում զբաղեցնում է մոտ 4,6 ԿԲ (արժեքը և Redis-ի սեփական
+ծախսերը), ուստի 0,2--0,6 ԳԲ-ը համապատասխանում է 46--140 հազար տարրի, այսինքն՝ \(N\)-ի 4,6--14\%-ին։
+
+\begin{table}[htbp]
+\centering\footnotesize
+\setlength{\tabcolsep}{3.4pt}
+\caption{Memorystore, կայուն վիճակ. \(h\)-ը և բազայի ընթերցումները վայրկյանում։ «Մոդել»
+սյունակներում մոդելավորման ծրագիրն է նույն հաջորդականության վրա՝ Redis-ի պահած \(C\)-ով}
+\label{tab:tb-capacity}
+\begin{tabular}{@{}cc ccc cc ccc cc@{}}
+\toprule
+& & \multicolumn{3}{c}{\texttt{allkeys-lru}} & \multicolumn{2}{c}{\texttt{allkeys-lfu}}
+& \multicolumn{3}{c}{մոդել} & \multicolumn{2}{c}{\(R_{\text{DB}}\), հարց./վ} \\
+\cmidrule(lr){3-5}\cmidrule(lr){6-7}\cmidrule(lr){8-10}\cmidrule(l){11-12}
+ԳԲ & \(C\), հազ. & իրական & մոդել & Չե & իրական & մոդել & LFU & W-TinyLFU & OPT & lru & lfu \\
+\midrule
+0,2 & 46,2  & 0,539 & 0,543 & 0,545 & 0,545 & 0,548 & 0,595 & 0,599 & 0,715 & 346 & 341 \\
+0,3 & 69,9  & 0,587 & 0,591 & 0,593 & 0,584 & 0,586 & 0,629 & 0,637 & 0,752 & 310 & 312 \\
+0,4 & 93,6  & 0,622 & 0,627 & 0,629 & 0,614 & 0,616 & 0,655 & 0,656 & 0,752 & 283 & 290 \\
+0,6 & 140,4 & 0,676 & 0,680 & 0,681 & 0,662 & 0,662 & 0,693 & 0,692 & 0,752 & 243 & 254 \\
+\midrule
+0,4\textsuperscript{*} & 93,8 & 0,623 & 0,627 & 0,629 & \textbf{0,649} & 0,651 & 0,656 & 0,656 & 0,752 & 283 & \textbf{263} \\
+\bottomrule
+\end{tabular}\\[1mm]
+\raggedright\footnotesize\textsuperscript{*}\,\texttt{lfu-decay-time=10}, մյուս տողերում՝ 1
+(լռելյայն արժեքը)։
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{groupplot}[group style={group size=2 by 1, horizontal sep=19mm},
+  width=0.47\linewidth, height=6cm, xlabel={\texttt{maxmemory}, ԳԲ}, xmin=0.17, xmax=0.63,
+  xtick={0.2,0.3,0.4,0.5,0.6}]
+\nextgroupplot[title={ա) \(h\)}, ylabel={\(h\)}, ymin=0.5, ymax=0.78,
+  legend to name=tbcaplegend, legend columns=5]
+  \addplot[opt] table[x=mem, y=sim_opt] {\datafile{tb-capacity.dat}}; \addlegendentry{OPT}
+  \addplot[tiny] table[x=mem, y=sim_wtinylfu] {\datafile{tb-capacity.dat}}; \addlegendentry{W-TinyLFU}
+  \addplot[lfu, densely dotted] table[x=mem, y=sim_lfu] {\datafile{tb-capacity.dat}}; \addlegendentry{LFU}
+  \addplot[che] table[x=mem, y=che_lru] {\datafile{tb-capacity.dat}}; \addlegendentry{Չե (LRU)}
+  \addplot[rlru] table[x=mem, y=sim_redislru] {\datafile{tb-capacity.dat}}; \addlegendentry{Redis LRU}
+  \addplot[rlfu] table[x=mem, y=sim_redislfu] {\datafile{tb-capacity.dat}}; \addlegendentry{Redis LFU}
+  \addplot[cLRU, only marks, mark=*, mark size=2pt] table[x=mem, y=h_lru] {\datafile{tb-capacity.dat}};
+  \addlegendentry{\texttt{allkeys-lru}}
+  \addplot[cLFU, only marks, mark=square*, mark size=2pt] table[x=mem, y=h_lfu] {\datafile{tb-capacity.dat}};
+  \addlegendentry{\texttt{allkeys-lfu}}
+  \addplot[cLFUt, only marks, mark=star, mark size=4pt, very thick]
+    table[x=mem, y=h_lfu, restrict expr to domain={\thisrow{decay}}{9:11}] {\datafile{tb-summary.dat}};
+  \addlegendentry{\texttt{allkeys-lfu}, decay 10}
+\nextgroupplot[title={բ) բազայի ընթերցումներ}, ylabel={\(R_{\text{DB}}\), հարցում/վ}, ymin=150, ymax=380]
+  \addplot[opt] table[x=mem, y expr={750*(1-\thisrow{sim_opt})}] {\datafile{tb-capacity.dat}};
+  \addplot[tiny] table[x=mem, y expr={750*(1-\thisrow{sim_wtinylfu})}] {\datafile{tb-capacity.dat}};
+  \addplot[lfu, densely dotted] table[x=mem, y expr={750*(1-\thisrow{sim_lfu})}] {\datafile{tb-capacity.dat}};
+  \addplot[che] table[x=mem, y expr={750*(1-\thisrow{che_lru})}] {\datafile{tb-capacity.dat}};
+  \addplot[cLRU, only marks, mark=*, mark size=2pt] table[x=mem, y=db_lru] {\datafile{tb-capacity.dat}};
+  \addplot[cLFU, only marks, mark=square*, mark size=2pt] table[x=mem, y=db_lfu] {\datafile{tb-capacity.dat}};
+  \addplot[cLFUt, only marks, mark=star, mark size=4pt, very thick]
+    table[x=mem, y=db_lfu, restrict expr to domain={\thisrow{decay}}{9:11}] {\datafile{tb-summary.dat}};
+  \draw[gray, dashed] (axis cs:0.17,270) -- (axis cs:0.63,270) node[pos=0.97, above left, font=\scriptsize] {\(B=270\)};
+\end{groupplot}
+\end{tikzpicture}\\[1mm]
+\ref{tbcaplegend}
+\caption{Memorystore-ի չափումները (կետեր) և մոդելավորումը նույն հաջորդականության վրա (գծեր)։
+Կետագծերը Redis-ի ալգորիթմների մոդելներն են, որոնք համընկնում են իրական չափումների հետ։
+բ) օրինակ. եթե բազան թույլ է տալիս \(B=270\) ընթերցում վայրկյանում, \texttt{allkeys-lru}-ին պետք է
+մոտ 0,47 ԳԲ, իսկ \texttt{allkeys-lfu}-ին \texttt{lfu-decay-time=10}-ով բավական է 0,4 ԳԲ-ը}
+\label{fig:tb-capacity}
+\end{figure}
+
+\begin{enumerate}
+  \item \textbf{Մոդելավորումը վերարտադրում է իրական համակարգը։} Redis-ի մոտավոր LRU-ի մոդելը
+        (բաժին~\ref{sec:impl}) իրական \texttt{allkeys-lru}-ից տարբերվում է 0,37--0,48
+        տոկոսային կետով, իսկ մոտավոր LFU-ի մոդելը \texttt{allkeys-lfu}-ից՝ 0--0,32 կետով։ Մոդելը միշտ
+        մի փոքր լավատես է։ Հավանական պատճառն այն է, որ իրական համակարգում նույն բանալու երկու հարցում
+        կարող են երկուսն էլ բացթողում ունենալ. երկրորդը հասնում է Redis, մինչ առաջինը դեռ կարդում է
+        բազայից, իսկ մոդելում հարցումները մշակվում են հաջորդաբար։ Չեի բանաձևը~\eqref{eq:che} իրական
+        LRU-ի \(h\)-ը կանխատեսում է \(0{,}63\) տոկոսային կետի ճշտությամբ, այսինքն՝
+        բաժին~\ref{sec:sre}-ի պլանավորման մեթոդը կիրառելի է իրական Memorystore-ի համար։
+  \item \textbf{Լռելյայն կարգավորումներով \texttt{allkeys-lfu}-ն չի գերազանցում
+        \texttt{allkeys-lru}-ին։} 0,4 և 0,6 ԳԲ դեպքում այն զիջում է 0,8 և 1,5 տոկոսային կետով
+        (բազայի բեռնվածությունը 2--5\%-ով ավելի է), 0,3 ԳԲ դեպքում զիջում է 0,3 կետով, և միայն
+        0,2 ԳԲ դեպքում LFU-ն առաջ է 0,5 կետով։ Մինչդեռ ճշգրիտ LFU-ն և W\nobreakdash-TinyLFU-ն նույն
+        ծավալով LRU-ին գերազանցում են 1,1--5,5 կետով։ Պատճառը հաշվիչների հնացումն է։ Redis-ում նոր
+        բանալու հաշվիչը սկսվում է 5-ից, իսկ \texttt{lfu-decay-time=1} դեպքում այն նվազում է
+        1-ով բանալուն չդիմելու յուրաքանչյուր րոպեի համար։ Վայրկյանում 750 հարցման դեպքում քեշի
+        եզրին գտնվող տարրին (\(C\)-րդ ամենահանրաճանաչը) դիմում են 11--29 րոպեն մեկ, ուստի մինչև
+        հաջորդ դիմումը նրա հաշվիչը զրոյանում է։ Քեշի եզրին հաճախականության մասին տեղեկությունը
+        կորչում է, և ալգորիթմը չի տարբերում հանրաճանաչ տարրը նոր, մեկ անգամ պահանջված տարրից։
+  \item \textbf{\texttt{lfu-decay-time=10} դեպքում} (մեկ միավոր 10 րոպեում)
+        \texttt{allkeys-lfu}-ի \(h\)-ը 0,4 ԳԲ դեպքում 0,614-ից աճում է 0,649-ի. սա 2,6 կետով ավելի է
+        LRU-ից և ընդամենը 0,7 կետով պակաս ճշգրիտ LFU-ից։ Բազայի ընթերցումները նվազում են 283-ից
+        263-ի (\(-7\%\))։ LRU-ին նույն \(h\)-ի համար անհրաժեշտ կլիներ մոտ 0,5 ԳԲ, այսինքն՝ մեկ
+        պարամետրի փոփոխությունը համարժեք է 25\%-ով ավելի հիշողության։ Այս փորձը նախագծվել էր
+        մոդելավորման արդյունքների հիման վրա, և իրական \(h\)-ը մոդելից տարբերվում է 0,2 կետով։
+        Չափման պատուհանում LFU-ի \(h\)-ը դեռ աճում էր (2 րոպեանոց խմբերով՝ 0,627-ից 0,653), ուստի
+        2,6 կետը պատուհանի միջինն է, իսկ փորձի վերջում առավելությունը մոտ 3 կետ էր։
+  \item \textbf{OPT-ի \(h\)-ը 0,3--0,6 ԳԲ դեպքում նույնն է} (0,752)։ 20 րոպեանոց
+        հաջորդականության մեջ միաժամանակ «կենդանի» տարրերի (որոնք արդեն պահանջվել են և դեռ
+        կպահանջվեն) թիվը երկրորդ կեսում չի գերազանցում մոտ 63 հազարը, ուստի \(C\ge69{,}9\) հազար
+        դեպքում OPT-ը սխալվում է միայն տարրերի առաջին դիմումների ժամանակ։ Սա վերջավոր
+        հաջորդականության հատկություն է. ավելի երկար հաջորդականության դեպքում OPT-ի \(h\)-ը կախված
+        կլիներ \(C\)-ից, ինչպես նկար~\ref{fig:zipf}ա-ում։
+  \item \textbf{Ուշացումը։} Բոլոր փորձերում վայրկյանային p99-ի մեդիանը 12--17 մվ է, և
+        ռազմավարությունների միջև տարբերություն չկա։ Բազան ամբողջությամբ տեղավորվել է Cloud SQL-ի
+        հիշողության մեջ (սկավառակից ընթերցումներ չեն եղել), ուստի բացթողումը արժե ընդամենը 7,2 մվ
+        (մեդիան)՝ 4,1 մվ-ի դիմաց, երբ հարցումը սպասարկվում է քեշից։ Այս բեռնվածության տակ \(h\)-ի
+        տարբերությունը դրսևորվում է բազայի բեռնվածությամբ (0,2-ից 0,6 ԳԲ անցնելիս \(R_{\text{DB}}\)-ն
+        նվազում է 346-ից 243-ի, \(-30\%\)), այլ ոչ թե ուշացմամբ։ Եթե բազան աշխատեր իր հնարավորությունների
+        սահմանին մոտ, \(R_{\text{DB}}\)-ի նույն աճը կհանգեցներ ուշացման կտրուկ աճի։
+\end{enumerate}
+
+\paragraph{Տարբերությունների վիճակագրական հուսալիությունը.}
+Ռազմավարությունների միջև տարբերությունները 0,3--2,6 տոկոսային կետ են, ուստի պետք է ստուգել, որ
+դրանք պատահական տատանումներ չեն։ Ստուգումը կատարվել է երկու անկախ եղանակով (աղ.~\ref{tab:tb-ci},
+ծրագիրը՝ \texttt{cachelab/stats.py})։
+\begin{enumerate}
+  \item \emph{Փորձի ներսում.} երկու Redis օրինակն էլ սպասարկել են նույն հարցումների հոսքը նույն
+        պահին, ուստի համեմատությունը զույգային է։ Չափման պատուհանը (փորձի երկրորդ կեսը՝ 600 վ)
+        բաժանվել է 60 վայրկյանանոց 10 խմբի, և յուրաքանչյուր խմբում հաշվվել է
+        \(\Delta=h_{\text{lfu}}-h_{\text{lru}}\) տարբերությունը։ 95\% վստահության միջակայքը կառուցվել է
+        Ստյուդենտի բաշխմամբ, իսկ եթե հարևան խմբերի տարբերությունները դրականորեն կոռելացված են
+        (\(\rho>0\)), միջակայքը լայնացվել է \(\sqrt{(1+\rho)/(1-\rho)}\) անգամ, ինչը համապատասխանում է
+        խմբերի արդյունավետ քանակի նվազմանը։ Չորս ծավալներից ոչ մեկի դեպքում միջակայքը զրո չի
+        պարունակում. նույնիսկ 0,3 ԳԲ դեպքում տարբերությունը փոքր է (\(-0{,}30\pm0{,}07\) կետ), բայց իրական։
+  \item \emph{Փորձից փորձ.} մոդելավորումը, որը նույն փորձերը վերարտադրում է 0,5 կետի ճշտությամբ,
+        կրկնվել է նույն կարգավորմամբ և քեշի նույն ծավալով 10 այլ պատահական հոսքի վրա։ \(\Delta\)-ի
+        ստանդարտ շեղումը հոսքից հոսք 0,02--0,05 կետ է, այսինքն՝ ամպում փորձը կրկնելիս տարբերությունը
+        կփոխվեր մեկ տասներորդ կետից պակաս, մինչդեռ չափված տարբերությունները դրանից 15--50 անգամ մեծ
+        են։ Բոլոր հոսքերում \(\Delta\)-ի նշանը համընկնում է իրական փորձի նշանի հետ, իսկ մեծությունը
+        իրականից տարբերվում է 0,1--0,3 կետով։
+\end{enumerate}
+\(^{*}\)-ով նշված փորձում (\texttt{lfu-decay-time=10}) \(\Delta\)-ն պատուհանի ընթացքում դեռ աճում էր
+(հարևան խմբերի կոռելյացիան 0,96 է), ուստի խմբերի միջակայքը կիրառելի չէ, և հուսալիությունը
+գնահատվում է միայն երկրորդ եղանակով։
+
+\input{data/tb-ci-table}
+
+\begin{figure}[p]
+\centering
+\begin{tikzpicture}
+\begin{groupplot}[group style={group size=2 by 2, horizontal sep=17mm, vertical sep=21mm},
+  width=0.47\linewidth, height=5.4cm, xlabel={րոպե}, xmin=0, xmax=30, xtick={0,5,...,30},
+  each nth point=5, filter discard warning=false, unbounded coords=jump]
+\nextgroupplot[title={ա) ընթերցում. սովորական երթևեկության \(h\)}, ylabel={\(h\)}, ymin=0.4, ymax=0.75]
+  \fill[bad!8] (axis cs:10,0.4) rectangle (axis cs:18.9,0.75);
+  \addplot[tiny] table[x expr=\thisrow{t}/60, y=sim_wtinylfu] {\datafile{tb-scan-0.4.dat}};
+  \addplot[lfu, densely dotted] table[x expr=\thisrow{t}/60, y=sim_lfu] {\datafile{tb-scan-0.4.dat}};
+  \addplot[slfut] table[x expr=\thisrow{t}/60, y=sim_redislfu10] {\datafile{tb-scan-0.4.dat}};
+  \addplot[mlru] table[x expr=\thisrow{t}/60, y=nhr_lru] {\datafile{tb-scan-0.4.dat}};
+  \addplot[mlfu] table[x expr=\thisrow{t}/60, y=nhr_lfu] {\datafile{tb-scan-0.4.dat}};
+\nextgroupplot[title={բ) ընթերցում. բազայի ընթերցումներ}, ylabel={\(R_{\text{DB}}\), հարցում/վ},
+  ymin=150, ymax=650]
+  \fill[bad!8] (axis cs:10,150) rectangle (axis cs:18.9,650);
+  \addplot[mlru] table[x expr=\thisrow{t}/60, y=db_lru] {\datafile{tb-scan-0.4.dat}};
+  \addplot[mlfu] table[x expr=\thisrow{t}/60, y=db_lfu] {\datafile{tb-scan-0.4.dat}};
+\nextgroupplot[title={գ) հանրաճանաչության փոփոխություն. \(h\)}, ylabel={\(h\)}, ymin=0.3, ymax=0.75,
+  legend to name=tbscenlegend, legend columns=3]
+  \draw[bad, thick, dashed] (axis cs:15,0.3) -- (axis cs:15,0.75);
+  \addplot[mlru] table[x expr=\thisrow{t}/60, y=hr_lru] {\datafile{tb-shift-0.4.dat}};
+  \addlegendentry{\texttt{allkeys-lru}}
+  \addplot[mlfu] table[x expr=\thisrow{t}/60, y=hr_lfu] {\datafile{tb-shift-0.4.dat}};
+  \addlegendentry{\texttt{allkeys-lfu}, decay 1}
+  \addplot[mlfut] table[x expr=\thisrow{t}/60, y=hr_lfu] {\datafile{tb-shift-decay10-0.4.dat}};
+  \addlegendentry{\texttt{allkeys-lfu}, decay 10}
+  \addplot[slfut] table[x expr=\thisrow{t}/60, y=sim_redislfu10] {\datafile{tb-shift-0.4.dat}};
+  \addlegendentry{Redis LFU, decay 10 (մոդել)}
+  \addplot[lfu, densely dotted] table[x expr=\thisrow{t}/60, y=sim_lfu] {\datafile{tb-shift-0.4.dat}};
+  \addlegendentry{LFU (մոդել)}
+  \addplot[tiny] table[x expr=\thisrow{t}/60, y=sim_wtinylfu] {\datafile{tb-shift-0.4.dat}};
+  \addlegendentry{W-TinyLFU (մոդել)}
+\nextgroupplot[title={դ) հանրաճանաչության փոփոխություն. \(R_{\text{DB}}\)}, ylabel={\(R_{\text{DB}}\), հարցում/վ},
+  ymin=150, ymax=650]
+  \draw[bad, thick, dashed] (axis cs:15,150) -- (axis cs:15,650);
+  \addplot[mlru] table[x expr=\thisrow{t}/60, y=db_lru] {\datafile{tb-shift-0.4.dat}};
+  \addplot[mlfu] table[x expr=\thisrow{t}/60, y=db_lfu] {\datafile{tb-shift-0.4.dat}};
+  \addplot[mlfut] table[x expr=\thisrow{t}/60, y=db_lfu] {\datafile{tb-shift-decay10-0.4.dat}};
+\end{groupplot}
+\end{tikzpicture}\\[1mm]
+\ref{tbscenlegend}
+\caption{Memorystore, \texttt{maxmemory}\(=0{,}4\) ԳԲ, 10 վայրկյանով հարթեցված։ Հաստ գծերը իրական
+չափումներն են, բարակները՝ մոդելավորումը նույն հաջորդականության վրա։ ա), բ) հաջորդական ընթերցում
+(կարմիր ֆոն). \(h\)-ը հաշվված է միայն սովորական հարցումներով։ գ), դ) հանրաճանաչության փոփոխություն
+15-րդ րոպեին (կետագիծ)}
+\label{fig:tb-scen}
+\end{figure}
+
+\begin{table}[htbp]
+\centering\footnotesize
+\setlength{\tabcolsep}{3.6pt}
+\caption{Հաջորդական ընթերցում և հանրաճանաչության փոփոխություն, 0,4 ԳԲ. սովորական երթևեկության
+\(h\)-ը և \(t_{90}\)-ը՝ իրադարձությունից հետո \(h\)-ի նախկին արժեքի 90\%-ին վերադառնալու ժամանակը}
+\label{tab:tb-scen}
+\begin{tabular}{@{}l cccc cccc@{}}
+\toprule
+& \multicolumn{4}{c}{հաջորդական ընթերցում} & \multicolumn{4}{c}{հանրաճանաչության փոփոխություն} \\
+\cmidrule(lr){2-5}\cmidrule(l){6-9}
+& մինչև & ընթացքում & վերջում & \(t_{90}\), վ & մինչև & 1-ին րոպե & վերջում & \(t_{90}\), վ \\
+\midrule
+\texttt{allkeys-lru}           & 0,623 & 0,527 & 0,621 & 96  & 0,623 & 0,438 & 0,623 & 127 \\
+\texttt{allkeys-lfu}, decay 1  & 0,616 & 0,524 & 0,614 & 90  & 0,615 & 0,438 & 0,615 & 122 \\
+\texttt{allkeys-lfu}, decay 10 & 0,634\textsuperscript{*} & 0,610\textsuperscript{*} & 0,648\textsuperscript{*} & --
+                               & 0,643 & 0,423 & 0,627 & 303 \\
+\midrule
+LFU (մոդել)                    & 0,635 & 0,616 & 0,664 & --  & 0,648 & 0,433 & 0,605 & 303 \\
+W-TinyLFU (մոդել)              & 0,635 & 0,643 & 0,656 & --  & 0,648 & 0,372 & 0,593 & 529 \\
+OPT (մոդել)                    & 0,678 & 0,731 & 0,800 & --  & 0,722 & 0,509 & 0,788 & 172 \\
+\bottomrule
+\end{tabular}\\[1mm]
+\raggedright\footnotesize\textsuperscript{*}\,մոդելավորում (այս փորձը Memorystore-ում չի կատարվել)։
+«Վերջում»՝ փորձի վերջին 5 րոպեն, «--»՝ ընթերցման ավարտին \(h\)-ը արդեն նախկինի 90\%-ից բարձր էր։
+\end{table}
+
+\paragraph{Հաջորդական ընթերցում։}
+Փորձի 10-րդ րոպեից մոտ 9 րոպե տևողությամբ հարցումների կեսը կարդում է \(2\cdot10^5\) նոր տարր
+(բազայի «մյուս աղյուսակը»)՝ յուրաքանչյուրը մեկ անգամ։ Այդ տարրերը միշտ բացթողում են, ուստի
+նկար~\ref{fig:tb-scen}ա-ում և աղյուսակ~\ref{tab:tb-scen}-ում \(h\)-ը հաշվված է միայն սովորական
+երթևեկության համար։
+\begin{itemize}
+  \item \textbf{Memorystore-ի երկու ռազմավարություններն էլ կորցնում են մոտ 9,5 տոկոսային կետ}
+        (0,623-ից 0,527 և 0,616-ից 0,524, \(-15\%\))։ \texttt{allkeys-lfu}-ն պաշտպանված \emph{չէ}
+        հաջորդական ընթերցումից, ի տարբերություն ճշգրիտ LFU-ի (0,635-ից 0,616) և
+        W\nobreakdash-TinyLFU-ի, որի \(h\)-ը չի նվազում։ Պատճառը նույնն է, ինչ քեշի ծավալի փորձերում (կետ 2).
+        ընթերցվող տարրերը մտնում են 5 հաշվիչով, իսկ քեշում պահվող տարրերի մեծ մասի հաշվիչներն
+        արդեն հնացել են և 5-ից փոքր են, ուստի դուրս են մղվում \emph{հին} տարրերը։ Redis LFU-ի
+        մոդելը իրական արդյունքը վերարտադրում է ճշգրիտ (0,524) և կանխատեսում է, որ
+        \texttt{lfu-decay-time=10} դեպքում կորուստը կլինի ընդամենը 2,3 կետ։
+  \item \textbf{Բազայի ընթերցումները գրեթե կրկնապատկվում են}՝ 283-ից 552 վայրկյանում
+        (նկ.~\ref{fig:tb-scen}բ)։ Աճի հիմնական մասը (375) ընթերցվող տարրերն են, որոնք ցանկացած
+        ալգորիթմի դեպքում բացթողում են, իսկ սովորական երթևեկության բացթողումները 141-ից աճում են
+        177-ի։ Գործնական եզրակացությունն այն է, որ պահուստավորման և վերլուծական խնդիրները պետք է
+        կարդան անմիջապես բազայից (օրինակ՝ կրկնօրինակից)՝ շրջանցելով քեշը։
+  \item Ընթերցման ավարտից հետո LRU-ն և Redis LFU-ն նախկին \(h\)-ի 90\%-ին վերադառնում են
+        1,5 րոպեում, իսկ լրիվ՝ 4--6 րոպեում. այդ ընթացքում քեշից դուրս են մղվում ընթերցված
+        տարրերը։ LFU-ի, W\nobreakdash-TinyLFU-ի և OPT-ի համար «վերջում» սյունակը մեծ է «մինչև»
+        սյունակից, քանի որ 5--10-րդ րոպեներին դրանք դեռ տաքանում են (բաժին~\ref{sec:res-ts})։
+\end{itemize}
+
+\paragraph{Հանրաճանաչության փոփոխություն։}
+15-րդ րոպեին հանրաճանաչության դասակարգումը տեղաշարժվում է \(N/2\)-ով, ինչպես
+բաժին~\ref{sec:res-ts}-ում։ Փորձը կատարվել է երկու անգամ՝ \texttt{lfu-decay-time=1} և \(10\)
+արժեքներով։ \texttt{allkeys-lru} հանգույցը երկու փորձում էլ նույնն է, և նրա արդյունքները
+համընկնում են (0,6233 և 0,6236), ինչը ցույց է տալիս չափումների վերարտադրելիությունը։
+\begin{itemize}
+  \item Փոփոխությունից հետո առաջին րոպեին բոլոր ռազմավարությունների \(h\)-ը իջնում է մինչև
+        \(\approx0{,}43\), իսկ բազայի ընթերցումները աճում են 283-ից 422 (\(+49\%\), նկ.~\ref{fig:tb-scen}դ)։
+  \item \texttt{allkeys-lru}-ն և \texttt{allkeys-lfu}-ն \texttt{lfu-decay-time=1}-ով
+        վերականգնվում են գրեթե նույն արագությամբ (127 և 122 վ)։ \texttt{lfu-decay-time=10}-ով
+        LFU-ն վերականգնվում է 2,4 անգամ ավելի դանդաղ (303 վ), և նույնիսկ 15 րոպե հետո նրա \(h\)-ը
+        (0,627) նախկինից (0,643) ցածր է. հին տարրերի հաշվիչները նվազում են միայն 10 րոպեն մեկ։
+        Մոդելը, որն օգտագործում է միայն առաջին փորձի (\texttt{lfu-decay-time=1}) տվյալները՝
+        հաջորդականությունը և քեշի ծավալը, տալիս է 0,645, 0,427, 0,632 և 299 վ
+        (նկ.~\ref{fig:tb-scen}գ, կետագիծ)։
+  \item \textbf{Ճշգրիտ LFU-ն (մոդել) մասամբ փլուզվում է.} 15 րոպե հետո նրա \(h\)-ը (0,605)
+        LRU-ից ցածր է, քանի որ մեծ հաշվիչներով հին տարրերը մշտապես զբաղեցնում են քեշի մի մասը։
+        Բաժին~\ref{sec:res-ts}-ում (\(C=1000\)) ամբողջ քեշը լցված էր այդպիսի տարրերով, և փլուզումը
+        լրիվ էր։
+  \item \textbf{W-TinyLFU-ն (մոդել) վերականգնվում է ամենադանդաղը} (529 վ)։ Նրա ուրվագծի հաշվիչները
+        կիսվում են \(10C\approx9{,}4\cdot10^5\) հարցումը մեկ (21 րոպե), և մինչև կիսումը ընդունման
+        ֆիլտրը մերժում է նոր հանրաճանաչ տարրերը։ Բաժին~\ref{sec:res-ts}-ում այդ ժամանակահատվածը
+        \(10^4\) հարցում էր, ուստի վերականգնումը արագ էր։ Այսինքն՝ W\nobreakdash-TinyLFU-ի հարմարվելու
+        ժամանակը աճում է \(C\)-ի հետ. սա հաջորդական ընթերցումներից պաշտպանության հակառակ կողմն է։
+        Caffeine գրադարանում այս խնդիրը մեղմվում է պատուհանի չափի դինամիկ ընտրությամբ, որը մեր
+        իրականացման մեջ չկա։
+\end{itemize}
+Այսպիսով \texttt{lfu-decay-time}-ը որոշում է \emph{կայուն վիճակի արդյունավետության և հարմարվելու
+արագության} միջև փոխզիջումը. 10 արժեքը տալիս է \(+2{,}6\) տոկոսային կետ և բազայի բեռնվածության
+\(7\%\) նվազում, բայց 2,4 անգամ դանդաղեցնում է վերականգնումը հանրաճանաչության փոփոխությունից հետո։

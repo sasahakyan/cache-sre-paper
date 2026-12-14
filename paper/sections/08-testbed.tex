@@ -1,0 +1,112 @@
+\section{Ամպային փորձարարական միջավայրը}\label{sec:testbed}
+
+Մոդելավորումը ցույց է տալիս ալգորիթմների վարքը իդեալական պայմաններում. բոլոր տարրերն ունեն նույն
+ծավալը, ժամանակը չափվում է հարցումներով, և ցանց չկա։ Իրական համակարգում կարևոր են նաև տարրերի
+տարբեր ծավալները, Redis-ի մոտավոր ալգորիթմները, ցանցային ուշացումը և տվյալների բազայի
+բեռնվածությունը։ Ուստի Google Cloud-ում (GCP) ստեղծվել է փորձարարական միջավայր, որտեղ նույն
+բեռնվածությունը միաժամանակ ուղարկվում է երկու Redis հանգույցների, որոնք տարբերվում են
+\emph{միայն} դուրս հանման ռազմավարությամբ (նկար~\ref{fig:gcp})։
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[font=\scriptsize,
+  svc/.style={draw, rounded corners, align=center, fill=white, minimum height=9mm, text width=25mm},
+  lbl/.style={font=\scriptsize, fill=white, inner sep=1pt}]
+  \node[svc, fill=gray!10] (tf)  at (0, 2.2)  {Terraform\\ (վիճակը GCS-ում)};
+  \node[svc] (job) at (0, 0.2)  {Cloud Run Jobs.\\ մոդելավորում (8 խնդիր)};
+  \node[svc] (gcs) at (0,-1.9)  {Cloud Storage.\\ արդյունքներ};
+  \node[svc, fill=cTiny!10] (lg) at (4.6, 2.2) {Cloud Run.\\ բեռնվածության գեներատոր};
+  \node[svc, fill=cTiny!5]  (sc) at (4.6, 0.7) {Managed Prometheus\\ sidecar};
+  \node[svc] (gmp) at (4.6,-1.9) {Cloud Monitoring\\ (PromQL)};
+  \node[svc] (gr)  at (4.6,-3.7) {Grafana\\ (Cloud Run)};
+  \node[svc, fill=cLRU!15] (r1) at (9.6, 2.9) {Memorystore\\ \texttt{allkeys-lru}};
+  \node[svc, fill=cLFU!15] (r2) at (9.6, 1.4) {Memorystore\\ \texttt{allkeys-lfu}};
+  \node[svc] (db) at (9.6,-0.3) {Cloud SQL\\ PostgreSQL 16};
+  \begin{scope}[on background layer]
+    \node[draw, dashed, rounded corners, inner sep=2.5mm, fit=(r1)(r2)(db),
+      label={[font=\scriptsize]above:VPC, միայն ներքին հասցեներ}] {};
+    \node[draw, dotted, rounded corners, inner sep=2mm, fit=(lg)(sc),
+      label={[font=\scriptsize, align=center]above:Cloud Run-ի մեկ օրինակ}] (inst) {};
+  \end{scope}
+  \draw[->, thick] ([yshift=2mm]lg.east) -- ++(0.7,0) |- (r1.west);
+  \draw[->, thick] ([yshift=2mm]lg.east) -- ++(0.7,0) |- (r2.west);
+  \draw[->, bad] ([yshift=-2.5mm]lg.east) -- ++(1.3,0) |- node[lbl, pos=0.3, right] {բացթողում} (db.west);
+  \draw[->, dashed] (sc) -- node[lbl, right] {10 վ} (gmp);
+  \draw[->, dashed] (db.south) |- node[lbl, pos=0.7, below] {Memorystore, Cloud SQL չափումներ} (gmp.east);
+  \draw[->] (gr) -- node[lbl, right] {PromQL} (gmp);
+  \draw[->] (job) -- (gcs);
+  \draw[->] (inst.west |- sc.west) -- ++(-0.55,0) |- node[lbl, pos=0.25, left] {փորձարկումներ} (gcs.east);
+  \draw[->, gray, dashed] (tf) -- node[lbl, above] {ստեղծում} (inst.west |- tf.east);
+  \draw[->, gray, dashed] (tf) -- (job);
+\end{tikzpicture}
+\caption{Փորձարարական միջավայրը Google Cloud-ում։ Բոլոր ռեսուրսները ստեղծվում են Terraform-ով}
+\label{fig:gcp}
+\end{figure}
+
+\subsection{Ենթակառուցվածքը որպես կոդ}
+
+Ամբողջ միջավայրը, ներառյալ GCP նախագիծը, նկարագրված է Terraform-ով, և կոնսոլից ձեռքով ոչինչ
+չի ստեղծվում։ Կոդը բաժանված է երկու փուլի։ Առաջինը (\texttt{infra/bootstrap}) ստեղծում է
+\texttt{cache-sre-paper} նախագիծը կազմակերպության մեջ, կապում է այն վճարային հաշվին, ստեղծում է
+ամսական 30 դոլարի բյուջե՝ 50\%, 90\% և 100\% ծանուցումներով, և Cloud Storage-ի դույլ, որտեղ պահվում է
+Terraform-ի վիճակը (այդ թվում՝ հենց առաջին փուլինը, որը տեղափոխվում է այնտեղ ստեղծումից հետո)։
+Երկրորդ փուլը (\texttt{infra/main}) ստեղծում է.
+\begin{itemize}
+  \item VPC ցանց և ենթացանց, ինչպես նաև մասնավոր ծառայությունների հասանելիության (Private Service
+        Access) միացում, որով Memorystore-ը և Cloud SQL-ը ստանում են միայն ներքին IP հասցեներ,
+  \item երկու \textbf{Memorystore for Redis 7.2} հանգույց (Basic, 1 ԳԲ)՝ \texttt{allkeys-lru} և
+        \texttt{allkeys-lfu} կարգավորումներով և AUTH գաղտնաբառով,
+  \item \textbf{Cloud SQL for PostgreSQL 16} (1 vCPU, 3,75 ԳԲ), որը խաղում է «դանդաղ բազայի» դերը,
+  \item Artifact Registry, Secret Manager (գաղտնաբառեր, Prometheus-ի կարգավորում),
+  \item Cloud Run ծառայություններ (բեռնվածության գեներատոր, Grafana) և Cloud Run Job (մոդելավորում),
+  \item առանձին ծառայողական հաշիվներ նվազագույն իրավունքներով։
+\end{itemize}
+Թանկ ռեսուրսները (Memorystore, Cloud SQL, գեներատոր) կախված են \texttt{testbed} փոփոխականից.
+\texttt{terraform apply -var testbed=false} հրամանը ոչնչացնում է դրանք՝ պահպանելով նախագիծը,
+պատկերները, արդյունքները և վահանակները։ Աշխատող միջավայրը արժե մոտ 0,3 դոլար ժամում, իսկ անջատվածը՝
+գրեթե զրո։ Քեշի ծավալը փոխվում է նույնպես Terraform-ով՝ Memorystore-ի \texttt{maxmemory-gb}
+պարամետրով (թույլատրելի է ծավալի 20\%-ից մինչև 100\%), առանց հանգույցները վերստեղծելու։
+
+\subsection{Բեռնվածության գեներատորը}
+
+Գեներատորը Cloud Run ծառայություն է (Python, FastAPI, asyncio), որը VPC-ին միացված է անմիջական
+ելքով (Direct VPC egress)։ Այն իրականացնում է cache-aside սխեման
+(նկար~\ref{fig:cacheaside}). \texttt{GET k:<id>} հարցում Redis-ին, իսկ բացթողման դեպքում
+\texttt{SELECT payload FROM items WHERE id=\$1} հարցում PostgreSQL-ին և \texttt{SET} Redis-ում։
+Բազայում կա 1,2 մլն տող. տարրերի ծավալները բաշխված են լոգնորմալ օրենքով՝ 4 ԿԲ միջինով
+(128 Բ-ից 64 ԿԲ), ընդհանուր 4,9 ԳԲ։ Առաջին 1 մլն տարրերը Զիպֆի երթևեկության համար են, իսկ
+մնացած 200 հազարը՝ «այլ աղյուսակ», որը կարդացվում է հաջորդական ընթերցման սցենարում։
+
+Երկու Redis հանգույցներն ստանում են \emph{նույն} հարցումների հաջորդականությունը (այն գեներացվում է
+նույն \texttt{workloads} մոդուլով, ինչ մոդելավորման ժամանակ) նույն արագությամբ։ Բեռնվածությունը
+\emph{բաց ցիկլով} է. \(i\)-րդ հարցումը պլանավորվում է \(t_0+i/R\) պահին՝ անկախ նախորդ հարցումների
+ավարտից, և ուշացումը չափվում է \emph{պլանավորված} պահից։ Այսպես հերթում սպասելու ժամանակը նույնպես
+մտնում է չափման մեջ։ Փակ ցիկլով գեներատորը, որը նոր հարցում է ուղարկում միայն նախորդի ավարտից
+հետո, գերբեռնվածության ժամանակ պարզապես դանդաղեցնում է հարցումները և թաքցնում է ուշացման աճը
+(\emph{coordinated omission}~\cite{tene2015})։
+
+\subsection{Մոնիթորինգ}
+
+Գեներատորը Prometheus ձևաչափով հրապարակում է իր չափումները՝ հարցումների և բայթերի հաշվիչներ
+(ըստ ռազմավարության և արդյունքի), բազայի հարցումների հաշվիչ, ուշացման հիստոգրամ, սցենարի փուլը և
+Redis-ի \texttt{INFO} հրամանի դաշտերը (\texttt{used\_memory}, \texttt{evicted\_keys},
+\texttt{keyspace\_hits/misses})։ Cloud Run-ի նույն օրինակում աշխատող Managed Prometheus
+\emph{sidecar} կոնտեյները~\cite{gmp-cloudrun} 10 վայրկյանը մեկ հավաքում է դրանք և գրում Cloud
+Monitoring։ Grafana-ն, որը նույնպես աշխատում է Cloud Run-ում, PromQL հարցումներով կարդում է և
+գեներատորի չափումները, և Memorystore-ի ու Cloud SQL-ի համակարգային չափումները։ Վահանակի
+հիմնական գծապատկերներն են
+\begin{gather*}
+  h=\frac{\texttt{rate(requests\{result="hit"\})}}{\texttt{rate(requests)}},\qquad
+  R_{\text{DB}}=\texttt{rate(db\_queries)},\\
+  p_{99}=\texttt{histogram\_quantile(0.99, \ldots)},
+\end{gather*}
+որոնք ուղղակիորեն համապատասխանում են SRE-ի «ոսկե ազդանշաններին»՝ բեռնվածությանը, սխալներին և
+ուշացմանը~\cite{sre2016}։
+
+\subsection{Մոդելավորումը ամպում}
+
+Մոդելավորման պարամետրերի ցանցը (Զիպֆի 7 պարամետր \(\times\) 8 քեշի ծավալ \(\times\) 3 սերմ,
+ինչպես նաև հաջորդական ընթերցման, հանրաճանաչության փոփոխության, դատարկ քեշով մեկնարկի և
+հակառակորդային սցենարները) աշխատեցվում է Cloud Run Job-ով։ Ցանցի 203 բջիջները բաշխվում են 8
+զուգահեռ խնդիրների միջև \texttt{CLOUD\_RUN\_TASK\_INDEX} փոփոխականի օգնությամբ, և յուրաքանչյուր
+խնդիր իր արդյունքները գրում է Cloud Storage։

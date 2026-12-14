@@ -1,0 +1,8 @@
+capacity	0.6	20261115-193430-7919	done	{"scenario":"zipf","n":1000000,"alpha":0.9,"rps":750,"flush":true,"duration_s":1200}
+capacity	0.4	20261115-195640-6982	done	{"scenario":"zipf","n":1000000,"alpha":0.9,"rps":750,"flush":true,"duration_s":1200}
+capacity	0.3	20261115-201812-3f96	done	{"scenario":"zipf","n":1000000,"alpha":0.9,"rps":750,"flush":true,"duration_s":1200}
+capacity	0.2	20261115-203946-9af4	done	{"scenario":"zipf","n":1000000,"alpha":0.9,"rps":750,"flush":true,"duration_s":1200}
+scan	0.4	20261115-210124-dac3	done	{"scenario":"scan","n":1000000,"alpha":0.9,"rps":750,"flush":true,"duration_s":1800,"scan_start_s":600,"scan_keys":200000,"scan_frac":0.5}
+shift	0.4	20261115-213226-9b2e	done	{"scenario":"shift","n":1000000,"alpha":0.9,"rps":750,"flush":true,"duration_s":1800,"shift_at_s":900}
+tuned-decay10	0.4	20261115-220346-b02e	done	{"scenario":"zipf","n":1000000,"alpha":0.9,"rps":750,"flush":true,"duration_s":1200}
+shift-decay10	0.4	20261115-222412-20c1	done	{"scenario":"shift","n":1000000,"alpha":0.9,"rps":750,"flush":true,"duration_s":1800,"shift_at_s":900}

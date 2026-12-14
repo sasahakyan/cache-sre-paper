@@ -1,0 +1,156 @@
+\documentclass[12pt,a4paper]{article}
+
+\usepackage{fontspec}
+\usepackage{polyglossia}
+\setdefaultlanguage[variant=eastern,numerals=arabic]{armenian}
+\setotherlanguage{english}
+\setmainfont{GHEA Grapalat}
+\newfontfamily\armenianfont{GHEA Grapalat}[Ligatures=TeX]
+\setmonofont{DejaVu Sans Mono}[Scale=MatchLowercase]
+\newfontfamily\armenianfonttt{DejaVu Sans Mono}[Scale=MatchLowercase]
+\usepackage{newunicodechar}
+\newunicodechar{․}{.}
+
+\usepackage{amsmath,amsthm}
+\usepackage{unicode-math}
+\setmathfont{latinmodern-math.otf}
+
+\usepackage[a4paper,left=30mm,right=15mm,top=20mm,bottom=20mm]{geometry}
+\usepackage{setspace}\onehalfspacing
+\setlength{\parindent}{1.25cm}
+\setlength{\emergencystretch}{2em}
+\usepackage{booktabs,tabularx,multirow}
+\usepackage{caption}\captionsetup{font=small,labelfont=bf}
+\usepackage{subcaption}
+\usepackage{fancyvrb}
+\fvset{fontsize=\footnotesize, frame=single, framesep=2mm, rulecolor=\color{gray!60},
+       xleftmargin=4mm, xrightmargin=4mm}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,shapes.geometric,shapes.multipart,fit,backgrounds,decorations.pathreplacing}
+\usepackage{pgfplots}
+\usepgfplotslibrary{fillbetween,groupplots}
+\pgfplotsset{compat=1.18,/pgf/number format/use comma,/pgf/number format/1000 sep={\,}}
+\tikzset{>=Stealth}
+\colorlet{acc}{blue!60!black}
+\colorlet{bad}{red!70!black}
+\colorlet{good}{green!45!black}
+
+% One colour per policy, used by every plot.
+\definecolor{cLRU}{HTML}{E0752D}
+\definecolor{cLFU}{HTML}{3274D9}
+\definecolor{cTiny}{HTML}{2E9E5B}
+\definecolor{cOPT}{HTML}{222222}
+\definecolor{cLFUt}{HTML}{0E8C8C}
+\pgfplotsset{
+  % Memorystore measurements (thick) and allkeys-lfu with lfu-decay-time=10.
+  mlru/.style={cLRU, very thick, mark=none},
+  mlfu/.style={cLFU, very thick, mark=none},
+  mlfut/.style={cLFUt, very thick, mark=none},
+  slfut/.style={cLFUt, thick, densely dashed, mark=none},
+  lru/.style={cLRU, thick, mark=none},
+  lfu/.style={cLFU, thick, mark=none},
+  tiny/.style={cTiny, thick, mark=none},
+  rlru/.style={cLRU, thick, dashed, mark=none},
+  rlfu/.style={cLFU, thick, dashed, mark=none},
+  opt/.style={cOPT, very thick, mark=none},
+  che/.style={gray, thick, densely dotted, mark=*, mark size=1.2pt},
+  topc/.style={violet, thick, densely dashdotted, mark=none},
+  every axis/.append style={font=\footnotesize, grid=major, grid style={gray!20}},
+  legend style={font=\scriptsize, draw=gray!50, fill=white, fill opacity=0.9, text opacity=1},
+}
+
+\newtheorem{theorem}{Թեորեմ}
+\newtheorem{lemma}{Լեմմա}
+\newtheorem{proposition}{Պնդում}
+\theoremstyle{definition}
+\newtheorem{definition}{Սահմանում}
+\newtheorem{remark}{Դիտողություն}
+\renewcommand{\proofname}{Ապացույց}
+\renewcommand{\qedsymbol}{\(\mdlgblksquare\)}
+
+\newcommand{\cost}{\mathrm{cost}}
+\newcommand{\OPT}{\mathrm{OPT}}
+\newcommand{\LRU}{\mathrm{LRU}}
+\newcommand{\LFU}{\mathrm{LFU}}
+\newcommand{\ALG}{\mathrm{ALG}}
+\newcommand{\datafile}[1]{data/#1}
+% Plot a data file if it exists; otherwise leave a visible note (draft builds).
+\newcommand{\ifdata}[3]{\IfFileExists{\datafile{#1}}{#2}{#3}}
+\newcommand{\pending}[1]{\fbox{\parbox{0.9\linewidth}{\centering\small\textit{#1}}}}
+
+\usepackage[backend=biber,style=numeric,sorting=none,language=english,autolang=none]{biblatex}
+\addbibresource{refs.bib}
+\AtBeginBibliography{\sloppy}
+\usepackage[hidelinks,unicode]{hyperref}
+\pdfstringdefDisableCommands{\def~{ }}
+
+% Personal details only the author can give; visible until filled in.
+\newcommand{\fillin}[1]{\colorbox{yellow!35}{\strut\itshape #1}}
+
+\begin{document}
+
+\begin{titlepage}
+  \centering
+  {\large ԵՐԵՎԱՆԻ ՊԵՏԱԿԱՆ ՀԱՄԱԼՍԱՐԱՆ\par}
+  \vspace{2mm}
+  {Մաթեմատիկայի և մեխանիկայի ֆակուլտետ\par}
+  \vspace{4mm}
+  {Ալգորիթմներ դասընթաց\par}
+  {Ինքնուրույն աշխատանք, 2026/2027 ուստարի, 1-ին կիսամյակ\par}
+  \vspace{30mm}
+  {\normalsize Թեմա 34. Առցանց ալգորիթմներ և մրցակցային վերլուծություն\par}
+  \vspace{5mm}
+  {\LARGE\bfseries Քեշավորման ռազմավարությունների\\[1mm] մրցակցային վերլուծություն\par}
+  \vspace{5mm}
+  {\large LRU, LFU և Բելադիի օպտիմալ ալգորիթմը կայքի\\ հուսալիության ճարտարագիտության համատեքստում\par}
+  \vfill
+  \begin{flushright}
+    \large Կատարեց՝ Սահակ Սահակյան\\[2mm]
+    Դասախոս՝ Ռ.~Բարղուդարյան
+  \end{flushright}
+  \vspace{30mm}
+  {Երևան 2026\par}
+\end{titlepage}
+
+\begin{abstract}
+\noindent
+Ուսումնասիրվում է քեշից տարրերի դուրս հանման խնդիրը՝ որպես առցանց ալգորիթմի դասական օրինակ։
+Ապացուցվում է Բելադիի օֆլայն ալգորիթմի օպտիմալությունը, LRU-ի \(k\)-մրցակցայնությունը,
+ցանկացած դետերմինացված առցանց ալգորիթմի համար \(k\) ստորին սահմանը, LFU-ի ոչ մրցակցային լինելը և
+ռեսուրսների ավելացման \(k/(k-h+1)\) գնահատականը։ Վատագույն դեպքի գնահատականները համեմատվում են միջին
+դեպքի (Զիպֆի բաշխում, Չեի մոտարկում) և իրական երթևեկության հետ։ Python լեզվով ստեղծված մոդելավորման
+ծրագրով չափվել են LRU, LFU, W\nobreakdash-TinyLFU, Redis-ի մոտավոր LRU և LFU ալգորիթմների էմպիրիկ
+մրցակցային գործակիցները սինթետիկ, հակառակորդային և Վիքիպեդիայի իրական CDN հետքի (10,2 մլն հարցում)
+վրա։ Google Cloud-ում Terraform-ով ստեղծվել է փորձարարական միջավայր՝ երկու Memorystore (Redis)
+հանգույց \texttt{allkeys-lru} և \texttt{allkeys-lfu} կարգավորումներով, Cloud SQL (PostgreSQL),
+Managed Prometheus և Grafana, որտեղ նույն բեռնվածության տակ չափվել են քեշից սպասարկված հարցումների
+մասնաբաժինը, բազայի բեռնվածությունը և ուշացումը։ Իրական հետքի վրա բոլոր առցանց ալգորիթմները
+զիջում են օպտիմալին ընդամենը 1,1--1,6 անգամ, մինչդեռ վատագույն դեպքի սահմանը հազարավոր անգամ է։
+Մոդելավորումը Memorystore-ի արդյունքները կանխատեսում է 0,5 տոկոսային կետի ճշտությամբ։ Redis-ի
+\texttt{allkeys-lfu}-ն լռելյայն \texttt{lfu-decay-time=1} արժեքով 0,4--0,6 ԳԲ քեշերի դեպքում զիջում է \texttt{allkeys-lru}-ին
+և պաշտպանված չէ հաջորդական ընթերցումներից, իսկ 10 արժեքը նրա \(h\)-ը մեծացնում է 2,6 տոկոսային
+կետով (բազայի բեռնվածությունը նվազում է 7\%-ով), բայց 2,4 անգամ դանդաղեցնում է հարմարվումը
+հանրաճանաչության փոփոխությանը։
+\end{abstract}
+
+\tableofcontents
+\newpage
+
+\input{sections/01-intro}
+\input{sections/02-model}
+\input{sections/03-belady}
+\input{sections/04-lru}
+\input{sections/05-lower-lfu}
+\input{sections/06-irm}
+\input{sections/07-implementation}
+\input{sections/08-testbed}
+\input{sections/09-results}
+\input{sections/10-sre}
+\input{sections/11-conclusion}
+
+\printbibliography[title={Գրականություն}]
+
+\input{sections/12-ai}
+\input{sections/13-assessment}
+
+\end{document}

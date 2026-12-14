@@ -1,0 +1,36 @@
+[project]
+name = "cachelab"
+version = "0.1.0"
+description = "LRU, LFU, W-TinyLFU and Belady's OPT: simulation, competitive analysis and a Redis testbed on GCP"
+requires-python = ">=3.12"
+dependencies = [
+    "numpy>=2.0",
+    "scipy>=1.13",
+    "google-cloud-storage>=2.18",
+]
+
+[project.optional-dependencies]
+loadgen = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.30",
+    "redis>=5.0",
+    "asyncpg>=0.29",
+    "prometheus-client>=0.20",
+]
+analysis = [
+    "matplotlib>=3.9",
+    "pandas>=2.2",
+]
+
+[project.scripts]
+cachelab-loadgen = "cachelab.loadgen.app:main"
+
+[dependency-groups]
+dev = ["pytest>=8.0"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

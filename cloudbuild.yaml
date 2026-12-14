@@ -1,0 +1,12 @@
+# gcloud builds submit: see scripts/build.sh
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args: ["build", "-t", "${_AR}/cachelab:${_TAG}", "-f", "Dockerfile", "."]
+  - name: gcr.io/cloud-builders/docker
+    args: ["build", "-t", "${_AR}/grafana:${_TAG}", "-f", "grafana/Dockerfile", "."]
+images:
+  - "${_AR}/cachelab:${_TAG}"
+  - "${_AR}/grafana:${_TAG}"
+options:
+  logging: CLOUD_LOGGING_ONLY
+  machineType: E2_HIGHCPU_8

@@ -1,0 +1,138 @@
+\section{Մոդելավորման ծրագիրը}\label{sec:impl}
+
+Մոդելավորման ծրագիրը գրված է Python լեզվով (\texttt{cachelab} փաթեթ)։ Յուրաքանչյուր ալգորիթմ
+իրականացնում է \texttt{access(key) -> bool} մեթոդը, որը վերադարձնում է \texttt{True}՝ հաջողված
+դիմման դեպքում։ Աղյուսակ~\ref{tab:impl}-ում բերված են ալգորիթմները, դրանց տվյալների կառուցվածքները
+և մեկ հարցման մշակման բարդությունը։
+
+\paragraph{Կոդի հասանելիությունը։}
+Աշխատանքի ամբողջ ծրագրային կոդը՝ մոդելավորման ծրագիրը, թեստերը, բեռնվածության գեներատորը,
+Terraform-ի նկարագրությունները, Grafana-ի վահանակը, արդյունքների մշակման սկրիպտները և այս
+զեկույցի LaTeX ելակետային տեքստը, հրապարակված է \url{https://github.com/sasahakyan/cache-sre-paper} հասցեով։ Այնտեղ պահված են նաև
+Memorystore-ի բոլոր փորձերի նույնացուցիչները և պարամետրերը (\texttt{results/runs.tsv}), իսկ
+\texttt{README.md} ֆայլում բերված են այն հրամանները, որոնցով ստացվել են զեկույցի բոլոր աղյուսակներն ու
+գծապատկերները։
+
+\begin{table}[htbp]
+\centering\small
+\caption{Իրականացված ալգորիթմները}\label{tab:impl}
+\begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}Xl@{}}
+\toprule
+Ալգորիթմ & Տվյալների կառուցվածք & Մեկ հարցում \\
+\midrule
+LRU & հեշ աղյուսակ + երկկողմ կապակցված ցուցակ (օղակ՝ պահակ հանգույցով) & \(O(1)\) \\
+LFU & հեշ աղյուսակ + ըստ հաճախականության խմբավորված ցուցակներ + նվազագույն հաճախականության ցուցիչ & \(O(1)\) \\
+OPT (LFD) & \(\mathrm{next}\) զանգված + կույտ ծույլ հեռացումով & \(O(\log k)\) \\
+W-TinyLFU & պատուհան (LRU, 1\%) + Count-Min ուրվագիծ և Բլումի ֆիլտր + հատվածավորված LRU (20\%/80\%) & \(O(1)\) \\
+Redis LRU & տարրերի զանգված պատահական ընտրանքի համար + 16 թեկնածուի ավազան & \(O(1)\) \\
+Redis LFU & նույնը + 8-բիթանոց լոգարիթմական հաշվիչ և հնացում & \(O(1)\) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{LRU և LFU}
+
+LRU-ում բոլոր տարրերը կապված են երկկողմ կապակցված օղակաձև ցուցակում՝ ամենավերջին օգտագործվածից
+մինչև ամենավաղուց օգտագործվածը, իսկ հեշ աղյուսակը բանալուց անմիջապես տալիս է ցուցակի հանգույցը
+(նկար~\ref{fig:lrulfu}, ձախ)։ Հաջողված դիմման դեպքում հանգույցը կտրվում է ցուցակից և տեղադրվում
+սկզբում, իսկ դուրս հանվում է պահակ հանգույցի նախորդը։ Երեք գործողություններն էլ \(O(1)\) են։
+
+LFU-ում տարրերը խմբավորված են ըստ դիմումների թվի. յուրաքանչյուր \(c\) հաճախականության համար կա
+առանձին ցուցակ, որում տարրերը դասավորված են ըստ վերջին դիմման ժամանակի, և պահվում է ամենափոքր ոչ
+դատարկ հաճախականությունը (նկար~\ref{fig:lrulfu}, աջ)։ Դիմման ժամանակ տարրը \(c\) ցուցակից տեղափոխվում
+է \(c+1\) ցուցակի վերջ, իսկ դուրս հանվում է ամենափոքր հաճախականության ցուցակի առաջին տարրը։ Նոր
+տարրը միշտ ընկնում է 1 հաճախականության ցուցակ, ուստի նվազագույն հաճախականությունը թարմացվում է
+\(O(1)\) ժամանակում։
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[font=\scriptsize,
+  nd/.style={draw, minimum width=8mm, minimum height=6mm, fill=white},
+  hk/.style={draw, minimum width=8mm, minimum height=5mm, fill=gray!10}]
+  % ---- LRU: ring with a sentinel, hash table below
+  \node[font=\small\bfseries] at (2.6,2.55) {LRU};
+  \node[nd, fill=gray!25] (s) at (0,1) {պահակ};
+  \foreach \k [count=\i] in {d,a,e,b} { \node[nd] (n\k) at (0.6+\i*1.05,1) {\k}; }
+  \draw[<->] (s) -- (nd); \draw[<->] (nd) -- (na); \draw[<->] (na) -- (ne); \draw[<->] (ne) -- (nb);
+  \draw[<->] (nb.north) to[out=110, in=70] (s.north);
+  \node[font=\scriptsize, text=good] at (1.65,1.5) {նորագույն};
+  \node[font=\scriptsize, text=bad] at (4.8,1.5) {հնագույն};
+  \foreach \k [count=\i] in {a,b,d,e} { \node[hk] (h\k) at (0.6+\i*1.05,-0.9) {\k}; }
+  \node[left=1mm of ha, font=\scriptsize] {հեշ աղյուսակ};
+  \foreach \k in {a,b,d,e} { \draw[->, gray] (h\k.north) -- (n\k.south); }
+  % ---- LFU: one list per frequency
+  \begin{scope}[xshift=8.2cm]
+  \node[font=\small\bfseries] at (1.8,2.55) {LFU};
+  \foreach \c [count=\i] in {1,2,5} { \node[nd, fill=gray!20] (f\i) at (0,1.4-\i*0.9) {\(c=\c\)}; }
+  \node[nd] (x) at (1.4,0.5) {x}; \node[nd] (y) at (2.4,0.5) {y};
+  \node[nd] (e) at (1.4,-0.4) {e}; \node[nd] (b) at (2.4,-0.4) {b}; \node[nd] (d) at (3.4,-0.4) {d};
+  \node[nd] (a) at (1.4,-1.3) {a};
+  \draw[->] (f1) -- (x); \draw[<->] (x) -- (y);
+  \draw[->] (f2) -- (e); \draw[<->] (e) -- (b); \draw[<->] (b) -- (d);
+  \draw[->] (f3) -- (a);
+  \draw[bad, thick, <-] (x.north) -- ++(0,0.4) node[above, font=\scriptsize] {դուրս հանման թեկնածու (\(c_{\min}=1\))};
+  \node[nd, dashed, text=acc] (b3) at (3.4,-1.3) {b};
+  \node[right=0.5mm of b3, font=\scriptsize, text=acc] {\(c=3\)};
+  \draw[->, acc, thick, dashed] (b.south east) -- node[pos=0.6, right, font=\scriptsize] {դիմում} (b3.north west);
+  \end{scope}
+\end{tikzpicture}
+\caption{LRU-ի (ձախ) և LFU-ի (աջ) \(O(1)\) տվյալների կառուցվածքները}
+\label{fig:lrulfu}
+\end{figure}
+
+\subsection{W-TinyLFU}
+
+W-TinyLFU-ն~\cite{einziger2017} (Java-ի Caffeine գրադարանի և մի շարք CDN-ների ալգորիթմը) միավորում
+է LRU-ի և LFU-ի առավելությունները (նկար~\ref{fig:tinylfu})։ Նոր տարրը սկզբում ընկնում է փոքր LRU
+\emph{պատուհան} (քեշի 1\%-ը)։ Պատուհանից դուրս եկող թեկնածուն մրցում է հիմնական քեշի դուրս հանման
+թեկնածուի հետ, և քեշում մնում է նա, ում գնահատված հաճախականությունն ավելի մեծ է (\emph{ընդունման
+ֆիլտր})։ Հաճախականությունները գնահատվում են \emph{Count-Min ուրվագծով}՝ \(4\) տող 4-բիթանոց
+հաշվիչներով, որի առջև կանգնած է \emph{դռնապան} Բլումի ֆիլտրը. տարրի առաջին դիմումը նշվում է միայն
+ֆիլտրում, ուստի մեկ անգամ պահանջվող տարրերը չեն աղտոտում ուրվագիծը։ Ամեն \(10C\) դիմումից հետո
+բոլոր հաշվիչները կիսվում են, և ֆիլտրը մաքրվում է. սա \emph{հնացման} մեխանիզմն է, որը լուծում է
+թեորեմ~\ref{thm:lfu}-ի խնդիրը։ Հիմնական քեշը հատվածավորված LRU է. նոր տարրերը մտնում են
+\emph{փորձաշրջանի} հատված (20\%), իսկ կրկին դիմման դեպքում տեղափոխվում են \emph{պաշտպանված} հատված
+(80\%)։
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[font=\small, node distance=6mm and 15mm,
+  box/.style={draw, rounded corners, align=center, minimum height=10mm}]
+  \node[box, text width=20mm] (in) {Նոր տարր};
+  \node[box, right=8mm of in, text width=22mm, fill=cLRU!12] (win) {Պատուհան\\ LRU, 1\%};
+  \node[box, right=of win, diamond, aspect=1.6, inner sep=1pt, text width=18mm, fill=cTiny!12, font=\footnotesize] (adm) {\(\hat f(\text{թեկն.})>\hat f(\text{զոհ})\)?};
+  \node[box, right=10mm of adm, text width=24mm, fill=cLFU!12] (main) {Հիմնական քեշ\\ SLRU 20\%/80\%};
+  \node[box, below=10mm of adm, text width=46mm, fill=gray!8] (cms) {Count-Min ուրվագիծ + Բլումի ֆիլտր\\ (հնացում. կիսում \(10C\) դիմումը մեկ)};
+  \draw[->] (in) -- (win);
+  \draw[->] (win) -- node[above, font=\scriptsize] {թեկնածու} (adm);
+  \draw[->, good] (adm) -- node[above, font=\scriptsize] {այո} (main);
+  \draw[->, bad] (adm.north) -- ++(0,6mm) node[above, font=\scriptsize] {ոչ. թեկնածուն դուրս է հանվում};
+  \draw[->, dashed] (cms) -- node[right, font=\scriptsize] {\(\hat f\)} (adm);
+  \draw[->, dashed, gray] (in.south) |- node[pos=0.7, below, font=\scriptsize] {ամեն դիմում} (cms.west);
+\end{tikzpicture}
+\caption{W-TinyLFU. պատուհան, հաճախականության վրա հիմնված ընդունման ֆիլտր և հատվածավորված LRU}
+\label{fig:tinylfu}
+\end{figure}
+
+\subsection{Redis-ի մոտավոր ալգորիթմները}
+
+Redis-ը ճշգրիտ LRU կամ LFU չի իրականացնում, քանի որ երկկողմ ցուցակը կպահանջեր երկու ցուցիչ
+յուրաքանչյուր բանալու համար~\cite{redis-eviction}։ Փոխարենը յուրաքանչյուր դուրս հանման ժամանակ
+պատահականորեն ընտրվում են \texttt{maxmemory-samples} (լռելյայն 5) բանալի, դրանք ավելացվում են 16
+տեղանոց թեկնածուների ավազանին՝ դասավորված ըստ «անգործության» գնահատականի, և դուրս է հանվում
+ավազանի լավագույն թեկնածուն։ \texttt{allkeys-lru} կարգավորման դեպքում գնահատականը վերջին դիմումից
+անցած ժամանակն է, իսկ \texttt{allkeys-lfu}-ի դեպքում՝ \(255-c\), որտեղ \(c\)-ն 8-բիթանոց
+\emph{լոգարիթմական} հաշվիչ է. նոր բանալին ստանում է \(c=5\), իսկ դիմման ժամանակ \(c\)-ն մեծանում է
+\(1/((c-5)\cdot\texttt{lfu-log-factor}+1)\) հավանականությամբ (Մորիսի հաշվիչ) և նվազում մեկով՝
+յուրաքանչյուր \texttt{lfu-decay-time} րոպե անգործության համար։ Մեր մոդելավորման ծրագրում այս երկու
+ալգորիթմները վերարտադրված են Redis-ի \texttt{evict.c} ֆայլի տրամաբանությամբ, որպեսզի մոդելավորման և
+Memorystore-ի արդյունքները հնարավոր լինի համեմատել։
+
+\subsection{Ճշտության ստուգումը}
+
+Ծրագիրը ստուգված է 23 ավտոմատ թեստով։ LRU-ն, LFU-ն և OPT-ը հարյուրավոր պատահական
+հաջորդականությունների վրա համեմատվում են պարզագույն (\(O(k)\) կամ \(O(n)\) մեկ հարցման համար)
+տեղեկատու իրականացումների հետ։ OPT-ի օպտիմալությունը փոքր օրինակների վրա (\(k\le3\), 5 էջ,
+14 հարցում) ստուգվում է \emph{բոլոր հնարավոր դուրս հանումների լրիվ որոնմամբ}։ Ստուգվում են նաև
+թեորեմներ~\ref{thm:lru}--\ref{thm:lfu}-ի պնդումները, Չեի մոտարկման ճշտությունը (1 տոկոսային կետից
+պակաս շեղում) և այն, որ ոչ մի ալգորիթմ չի գերազանցում քեշի ծավալը։
